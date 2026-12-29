@@ -28,9 +28,6 @@ Branch: `task/issue-113-2b3b5449ab4949bf9cec9ffbb1329b32-programmabsturz`
 | [ ] | – | Feature-Verzeichnis löschen | – |
 | [ ] | – | Commit durchführen | – |
 
+Aktueller Stand: Nutzer hat Härtung der Quellenabrufe gegen veraltete Antworten beauftragt. Aktualisierter Teilplan Korrelation liegt vor; unabhängige Gegenprüfung läuft. Ursprünglicher Crash, Scroll-Diagnose 60/114 und Server-/Gerätenachweise bleiben offen. Bisheriger Planungscommit ffa2eed; noch kein Produktivfix.
 
-
-Aktueller Stand: Nutzer hat zunächst Windows-Reproduktion freigegeben. Schritt 5a geklärt; Planprüfung und gezielter Reproduktionsversuch folgen. Noch kein Fix, kein Abschlusscommit. Geräte-/Servernachweise bleiben unbewiesen.
-
-
-
+Plan-Gegenprüfung: plan-check.md liegt vollständig mit Status Plan vollständig vor und wurde vom Root inhaltlich zurückgelesen. Der Prüferlauf endete danach am Nutzungslimit; der geschriebene Bericht ist vorhanden. Implementierung wird mit frischem Unteragenten fortgesetzt.

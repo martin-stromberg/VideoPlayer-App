@@ -55,3 +55,15 @@ Keine Konfiguration gefordert.
 ## Umgebungsreferenz
 
 Laut Umgebungsbeschreibung der Entwicklungsmaschine, geprüft am 2026-12-29. Diese Referenz beschreibt die Entwicklungsumgebung und ist kein Nachweis zur betroffenen Geräteplattform oder zum Absturz.
+
+## Nutzersteuerung nach Windows-Reproduktion (2026-12-29)
+
+Nach dem Auftrag „ja, schau erst mal, ob du hier in windows das problem nachvollziehen kannst“ wurde auf unverändertem Produktivcode ein falscher sichtbarer Listenstand durch eine kontrolliert verspätete Antwort belegt. Der native Crash wurde nicht reproduziert; der kombinierte Scrolltest bleibt bei 60/114 rot mit ungeklärter Ursache. Beleg: [windows-reproduction.md](windows-reproduction.md), Snapshot `WIN113-2026-12-29`.
+
+Darauf folgte der Nutzerauftrag:
+
+> Okay. Also dieser Abruf könnte schonmal gehärtet werden, so dass Antworten alter Requests verworfen werden und nicht mehr in die Ausgabe gelangen. Ich könnte mir vorstellen, dass das aktuelle Durcheinander zu Instabilitäten führt.
+
+Damit ist die Korrektur des belegten Altantwortfehlers freigegeben: Quellenabrufe einschließlich Erfolg, Fehler, Paging, Retry, erneuter gleicher Quellenauswahl und Genreabrufen erhalten eine wirksame Request-/Sitzungszuordnung. Nur die aktuell erwartete Antwort darf sichtbare Ergebnisse und zugehörige Zustände verändern; aktuelle Antworten funktionieren weiterhin. Hierfür ist keine erneute Freigabefrage offen.
+
+Der aktive [Teilplan](plan.md) umfasst die gemeinsame MVU-Logik und notwendige MAUI-/tvOS-Handleranpassungen. Sync-/Render-Refactoring, neue Pagingfehlerdarstellung und Behebung des ungeklärten Scroll-Timeouts sind zurückgestellt. Die ursprüngliche Anforderung oben bleibt erhalten: Der Nutzer vermutet einen Zusammenhang mit Instabilitäten; das ist kein belegter Ursachenzusammenhang und keine Freigabe, den Originalcrash als behoben auszugeben. Originalgeräte-/aktuelle Servernachweise bleiben unbewiesen, ohne Verzicht oder vollständige Abnahme.
