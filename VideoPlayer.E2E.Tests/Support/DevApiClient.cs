@@ -17,13 +17,16 @@ public sealed class DevApiClient : IDisposable
         PropertyNameCaseInsensitive = true
     };
 
-    private readonly HttpClient http = new();
+    private readonly HttpClient http;
     private readonly Uri baseUri;
 
     /// <summary>Erstellt den Client für den angegebenen Loopback-Port.</summary>
     /// <param name="port">Der von der App vergebene Port.</param>
-    public DevApiClient(int port)
+    public DevApiClient(int port) : this(port, new HttpClient()) { }
+
+    internal DevApiClient(int port, HttpClient http)
     {
+        this.http = http;
         baseUri = new Uri($"http://127.0.0.1:{port}/");
     }
 
@@ -141,6 +144,14 @@ public sealed class DevApiClient : IDisposable
 
     /// <inheritdoc/>
     public void Dispose() => http.Dispose();
+
+    /// <summary>Wartet auf den App-Verarbeitungsabschluss genau des angegebenen Quellenversuchs.</summary>
+    /// <param name="requestId">Vor Freigabe erfasste Abrufkennung.</param>
+    /// <param name="cancellationToken">Abbruchtoken.</param>
+    /// <returns>Snapshot nach vollständig abgeschlossenem App-Zyklus.</returns>
+    public Task<DevApiModel> WaitForSourceResponseAsync(Guid requestId, CancellationToken cancellationToken = default) =>
+        WaitForModelAsync(m => m.SourceResponseCompletedRequestIds.Contains(requestId),
+            TimeSpan.FromSeconds(30), $"Quellenantwort {requestId} vollständig verarbeitet", cancellationToken);
 
     private async Task<string> GetStringAsync(string path, CancellationToken cancellationToken)
     {

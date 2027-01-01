@@ -1575,6 +1575,11 @@ public static class AppUpdate
     {
         SourceId = sourceId,
         SourceName = sourceName,
+        SessionId = Guid.NewGuid(),
+        PendingGenresRequestId = Guid.NewGuid(),
+        PendingItemsRequestId = Guid.NewGuid(),
+        PendingItemsPage = 0,
+        PendingItemsAppend = false,
         IsLoading = true,
         HasMore = true
     };
@@ -1586,12 +1591,13 @@ public static class AppUpdate
             return AppTransition.Unchanged(model);
         }
 
+        var browser = NewBrowser(message.Source.Id, message.Source.Name);
         return new AppTransition(
-            model with { SourceBrowser = NewBrowser(message.Source.Id, message.Source.Name) },
+            model with { SourceBrowser = browser },
             [
                 new NavigateToSourceOverviewEffect(message.Source.Id, message.Source.Name),
-                new LoadSourceGenresEffect(message.Source.Id),
-                new LoadSourceItemsEffect(message.Source.Id, 0, null, null, Append: false)
+                new LoadSourceGenresEffect(message.Source.Id, browser.PendingGenresRequestId!.Value),
+                new LoadSourceItemsEffect(message.Source.Id, 0, null, null, Append: false, browser.PendingItemsRequestId!.Value)
             ]);
     }
 
@@ -1611,18 +1617,21 @@ public static class AppUpdate
 
         // Wiederherstellungspfad: Seite ohne passenden Zustand geöffnet →
         // Browser initialisieren und laden (ohne erneute Navigation).
+        var browser = NewBrowser(message.SourceId, message.SourceName);
         return new AppTransition(
-            model with { SourceBrowser = NewBrowser(message.SourceId, message.SourceName) },
+            model with { SourceBrowser = browser },
             [
-                new LoadSourceGenresEffect(message.SourceId),
-                new LoadSourceItemsEffect(message.SourceId, 0, null, null, Append: false)
+                new LoadSourceGenresEffect(message.SourceId, browser.PendingGenresRequestId!.Value),
+                new LoadSourceItemsEffect(message.SourceId, 0, null, null, Append: false, browser.PendingItemsRequestId!.Value)
             ]);
     }
 
     private static AppTransition UpdateSourceGenresLoaded(AppModel model, SourceGenresLoadedMessage message)
     {
         var browser = model.SourceBrowser;
-        if (!browser.IsActive || browser.SourceId != message.SourceId)
+        if (!browser.IsActive || browser.SourceId != message.SourceId
+            || browser.PendingGenresRequestId is null
+            || browser.PendingGenresRequestId != message.RequestId)
         {
             // Antwort einer inzwischen verlassenen Quelle verwerfen.
             return AppTransition.Unchanged(model);
@@ -1633,6 +1642,7 @@ public static class AppUpdate
             {
                 SourceBrowser = browser with
                 {
+                    PendingGenresRequestId = null,
                     Genres = message.Genres
                         .Select(g => g with { IsSelected = g.Id == browser.SelectedGenreId })
                         .ToList()
@@ -1644,7 +1654,11 @@ public static class AppUpdate
     private static AppTransition UpdateSourceItemsLoaded(AppModel model, SourceItemsLoadedMessage message)
     {
         var browser = model.SourceBrowser;
-        if (!browser.IsActive || browser.SourceId != message.SourceId)
+        if (!browser.IsActive || browser.SourceId != message.SourceId
+            || browser.PendingItemsRequestId is null
+            || browser.PendingItemsRequestId != message.RequestId
+            || browser.PendingItemsPage != message.Page
+            || browser.PendingItemsAppend != message.Append)
         {
             return AppTransition.Unchanged(model);
         }
@@ -1656,9 +1670,13 @@ public static class AppUpdate
             // Fehler des Ersetz-Laufs werden als Fehlerzustand gezeigt.
             var failed = browser with
             {
+                PendingItemsRequestId = null,
+                PendingItemsPage = null,
+                PendingItemsAppend = null,
                 IsLoading = false,
                 IsLoadingMore = false,
-                Attempted = true
+                Attempted = true,
+                AppendFailed = message.Append
             };
             return new AppTransition(
                 model with
@@ -1666,13 +1684,6 @@ public static class AppUpdate
                     SourceBrowser = message.Append ? failed : failed with { Error = message.Error }
                 },
                 []);
-        }
-
-        if (message.Append && message.Page != browser.NextPage)
-        {
-            // Veraltete Anhänge-Antwort (Filter/Suche wurde zwischenzeitlich
-            // geändert) — nicht an die neue Liste hängen.
-            return AppTransition.Unchanged(model);
         }
 
         var items = message.Append
@@ -1684,12 +1695,16 @@ public static class AppUpdate
             {
                 SourceBrowser = browser with
                 {
+                    PendingItemsRequestId = null,
+                    PendingItemsPage = null,
+                    PendingItemsAppend = null,
                     Items = items,
                     NextPage = message.Page + 1,
                     HasMore = message.HasMore,
                     IsLoading = false,
                     IsLoadingMore = false,
                     Attempted = true,
+                    AppendFailed = false,
                     Error = null
                 }
             },
@@ -1702,17 +1717,22 @@ public static class AppUpdate
     /// <returns>Übergang mit zurückgesetzter Liste und Lade-Effekt für die erste Seite.</returns>
     private static AppTransition ReloadBrowserItems(AppModel model, SourceBrowserState updated)
     {
+        var requestId = Guid.NewGuid();
         return new AppTransition(
             model with
             {
                 SourceBrowser = updated with
                 {
                     Items = [],
+                    PendingItemsRequestId = requestId,
+                    PendingItemsPage = 0,
+                    PendingItemsAppend = false,
                     NextPage = 0,
                     HasMore = true,
                     IsLoading = true,
                     IsLoadingMore = false,
                     Attempted = true,
+                    AppendFailed = false,
                     Error = null
                 }
             },
@@ -1721,7 +1741,8 @@ public static class AppUpdate
                 0,
                 string.IsNullOrWhiteSpace(updated.SearchText) ? null : updated.SearchText,
                 updated.SelectedGenreId > 0 ? updated.SelectedGenreId : null,
-                Append: false)]);
+                Append: false,
+                requestId)]);
     }
 
     private static AppTransition UpdateSourceGenreSelected(AppModel model, SourceGenreSelectedMessage message)
@@ -1762,14 +1783,23 @@ public static class AppUpdate
             return AppTransition.Unchanged(model);
         }
 
+        var requestId = Guid.NewGuid();
         return new AppTransition(
-            model with { SourceBrowser = browser with { IsLoadingMore = true } },
+            model with { SourceBrowser = browser with
+                {
+                    IsLoadingMore = true,
+                    AppendFailed = false,
+                    PendingItemsRequestId = requestId,
+                    PendingItemsPage = browser.NextPage,
+                    PendingItemsAppend = true
+                } },
             [new LoadSourceItemsEffect(
                 browser.SourceId,
                 browser.NextPage,
                 string.IsNullOrWhiteSpace(browser.SearchText) ? null : browser.SearchText,
                 browser.SelectedGenreId > 0 ? browser.SelectedGenreId : null,
-                Append: true)]);
+                Append: true,
+                requestId)]);
     }
 
     private static AppTransition UpdateSourceItemsRetryRequested(AppModel model)

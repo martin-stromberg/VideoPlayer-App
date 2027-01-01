@@ -46,6 +46,31 @@ Wiedergabe-Zustand (`playerIsActive`, `playerIsPlaying`,
 `playerPositionSeconds`, `playerError`). Tokens und Passwörter
 stehen per Konstruktion nicht im Modell.
 
+Für kontrollierte Quellen-E2E enthält der Debug-Snapshot außerdem
+`sourceBrowserPendingItemsRequestId` und `sourceBrowserPendingGenresRequestId`
+(jeweils GUID oder `null`) sowie `sourceResponseStartedRequestIds` und
+`sourceResponseCompletedRequestIds`.
+Zur Unterscheidung eines noch ausstehenden Modelllaufs von einem reinen
+Darstellungs-/Baumbefund ergänzt er die schreiblosen Browser-Diagnosefelder
+`sourceBrowserSessionId`, `sourceBrowserPendingItemsPage`,
+`sourceBrowserPendingItemsAppend`, `sourceBrowserNextPage`,
+`sourceBrowserHasMore`, `sourceBrowserIsLoading`,
+`sourceBrowserIsLoadingMore`, `sourceBrowserAttempted` und
+`sourceBrowserError`.
+Beide Listen enthalten höchstens 128 prozesslokale Abrufkennungen. Ein
+Starteintrag entsteht beim tatsächlichen Beginn des Effekthandlers, vor dem
+Netzwerkversand. Ein Abschlusseintrag entsteht erst nach vollständig
+abgeschlossenem MainThread-/MVU-Zyklus der jeweiligen Antwort, auch wenn der
+Reducer sie unverändert verwirft. Bei Verarbeitungsfehlern entsteht kein
+Abschlusseintrag. Der Verlauf lebt außerhalb des
+App-/Browsermodells; ein Diagnoseeintrag verändert weder Items noch Ladeflags.
+Der Provider liest die Diagnoselisten vor dem aktuellen Modell, damit ein neuer
+Start oder Abschluss niemals zusammen mit einem Modellstand vor dieser Verarbeitung
+erscheint. Tests erfassen die Pending-Kennung des gehaltenen Versuchs vor dem
+Wechsel und warten anschließend auf genau diese Kennung. Ein HTTP-Sendesignal
+des Mockservers genügt dafür nicht. Die Felder gehören zur bestehenden
+Debug-/`DEV_API`-Schnittstelle und fehlen im normalen Release.
+
 ### `GET /tree`
 
 Logischer Elementbaum der aktuellen Seite über `IVisualTreeElement`:

@@ -33,7 +33,7 @@ public sealed class DevApiService : IDisposable
     /// <summary>Startet den HTTP-Server und schreibt die Metadatendatei.</summary>
     public void Start()
     {
-        service ??= new MauiDevApiService(() => DevApiModelSnapshot.FromModel(mvuHost.Model));
+        service ??= new MauiDevApiService(() => SourceResponseDiagnostics.Shared.Capture(() => mvuHost.Model));
         service.Start();
     }
 

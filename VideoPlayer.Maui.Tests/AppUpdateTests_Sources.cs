@@ -346,14 +346,13 @@ public class AppUpdateTests_Sources
     [Fact]
     public void SourceGenresLoaded_WrongSource_IsDiscarded()
     {
-        var model = Connected() with
-        {
-            SourceBrowser = new SourceBrowserState { SourceId = 5 }
-        };
+        var selected = AppUpdate.Update(Connected(), new SourceSelectedMessage(Source(5)));
+        var model = selected.Model;
+        var request = Assert.Single(selected.Effects.OfType<LoadSourceGenresEffect>());
 
         var transition = AppUpdate.Update(
             model,
-            new SourceGenresLoadedMessage(6, [new SourceGenreItem { Id = 0, Name = "Alle" }]));
+            new SourceGenresLoadedMessage(6, [new SourceGenreItem { Id = 0, Name = "Alle" }], request.RequestId));
 
         Assert.Same(model, transition.Model);
     }
@@ -366,14 +365,13 @@ public class AppUpdateTests_Sources
         // Ladepfad liefert nur den „Alle"-Eintrag — die Leiste darf
         // nicht als funktionslose Ein-Eintrag-Zeile erscheinen
         // (Schritt-1-Projektklärung).
-        var model = Connected() with
-        {
-            SourceBrowser = new SourceBrowserState { SourceId = 5 }
-        };
+        var selected = AppUpdate.Update(Connected(), new SourceSelectedMessage(Source(5)));
+        var model = selected.Model;
+        var request = Assert.Single(selected.Effects.OfType<LoadSourceGenresEffect>());
 
         var transition = AppUpdate.Update(
             model,
-            new SourceGenresLoadedMessage(5, [new SourceGenreItem { Id = 0, Name = "Alle", IsSelected = true }]));
+            new SourceGenresLoadedMessage(5, [new SourceGenreItem { Id = 0, Name = "Alle", IsSelected = true }], request.RequestId));
 
         var browser = transition.Model.SourceBrowser;
         Assert.Single(browser.Genres);
@@ -384,10 +382,9 @@ public class AppUpdateTests_Sources
     [Fact]
     public void SourceGenresLoaded_ServerGenres_ShowsGenreFilter()
     {
-        var model = Connected() with
-        {
-            SourceBrowser = new SourceBrowserState { SourceId = 5 }
-        };
+        var selected = AppUpdate.Update(Connected(), new SourceSelectedMessage(Source(5)));
+        var model = selected.Model;
+        var request = Assert.Single(selected.Effects.OfType<LoadSourceGenresEffect>());
 
         var transition = AppUpdate.Update(
             model,
@@ -396,7 +393,7 @@ public class AppUpdateTests_Sources
                 new SourceGenreItem { Id = 0, Name = "Alle" },
                 new SourceGenreItem { Id = 4, Name = "Komödie" },
                 new SourceGenreItem { Id = 8, Name = "Drama" }
-            ]));
+            ], request.RequestId));
 
         var browser = transition.Model.SourceBrowser;
         Assert.Equal(3, browser.Genres.Count);
@@ -517,26 +514,24 @@ public class AppUpdateTests_Sources
     [Fact]
     public void ItemsLoaded_Append_ConcatenatesAndAdvancesPage()
     {
-        var model = Connected() with
-        {
-            SourceBrowser = new SourceBrowserState
-            {
-                SourceId = 5,
-                NextPage = 1,
-                IsLoadingMore = true,
-                Items = [Item(1)]
-            }
-        };
+        var selected = AppUpdate.Update(Connected(), new SourceSelectedMessage(Source(5)));
+        var initial = Assert.Single(selected.Effects.OfType<LoadSourceItemsEffect>());
+        var loaded = AppUpdate.Update(selected.Model,
+            new SourceItemsLoadedMessage(5, 0, [Item(1)], true, false, null, initial.RequestId));
+        var append = AppUpdate.Update(loaded.Model, new SourceItemsNextPageRequestedMessage());
+        var model = append.Model;
+        var request = Assert.Single(append.Effects.OfType<LoadSourceItemsEffect>());
 
         var transition = AppUpdate.Update(
             model,
-            new SourceItemsLoadedMessage(5, 1, [Item(2), Item(3)], HasMore: true, Append: true, Error: null));
+            new SourceItemsLoadedMessage(5, 1, [Item(2), Item(3)], HasMore: true, Append: true, Error: null, request.RequestId));
 
         var browser = transition.Model.SourceBrowser;
         Assert.Equal(3, browser.Items.Count);
         Assert.Equal(2, browser.NextPage);
         Assert.True(browser.HasMore);
         Assert.False(browser.IsLoadingMore);
+        Assert.False(browser.AppendFailed);
     }
 
     /// <summary>Prüft ItemsLoaded: bei <c>StaleAppend</c> → wird verworfen.</summary>
@@ -545,20 +540,18 @@ public class AppUpdateTests_Sources
     {
         // Anhänge-Antwort einer anderen Seitennummer (Filter wurde
         // zwischenzeitlich geändert) darf nicht angehängt werden.
-        var model = Connected() with
-        {
-            SourceBrowser = new SourceBrowserState
-            {
-                SourceId = 5,
-                NextPage = 0,
-                IsLoadingMore = true,
-                Items = []
-            }
-        };
+        var selected = AppUpdate.Update(Connected(), new SourceSelectedMessage(Source(5)));
+        var initial = Assert.Single(selected.Effects.OfType<LoadSourceItemsEffect>());
+        var loaded = AppUpdate.Update(selected.Model,
+            new SourceItemsLoadedMessage(5, 0, [Item(1)], true, false, null, initial.RequestId));
+        var append = AppUpdate.Update(loaded.Model, new SourceItemsNextPageRequestedMessage());
+        var request = Assert.Single(append.Effects.OfType<LoadSourceItemsEffect>());
+        var changed = AppUpdate.Update(append.Model, new SourceGenreSelectedMessage(4));
+        var model = changed.Model;
 
         var transition = AppUpdate.Update(
             model,
-            new SourceItemsLoadedMessage(5, 3, [Item(9)], HasMore: false, Append: true, Error: null));
+            new SourceItemsLoadedMessage(5, request.Page, [Item(9)], HasMore: false, Append: true, Error: null, request.RequestId));
 
         Assert.Same(model, transition.Model);
     }
@@ -567,27 +560,24 @@ public class AppUpdateTests_Sources
     [Fact]
     public void ItemsLoaded_AppendError_KeepsExistingItems()
     {
-        var model = Connected() with
-        {
-            SourceBrowser = new SourceBrowserState
-            {
-                SourceId = 5,
-                NextPage = 1,
-                HasMore = true,
-                IsLoadingMore = true,
-                Items = [Item(1)]
-            }
-        };
+        var selected = AppUpdate.Update(Connected(), new SourceSelectedMessage(Source(5)));
+        var initial = Assert.Single(selected.Effects.OfType<LoadSourceItemsEffect>());
+        var loaded = AppUpdate.Update(selected.Model,
+            new SourceItemsLoadedMessage(5, 0, [Item(1)], true, false, null, initial.RequestId));
+        var append = AppUpdate.Update(loaded.Model, new SourceItemsNextPageRequestedMessage());
+        var model = append.Model;
+        var request = Assert.Single(append.Effects.OfType<LoadSourceItemsEffect>());
 
         var transition = AppUpdate.Update(
             model,
-            new SourceItemsLoadedMessage(5, 1, [], HasMore: false, Append: true, Error: "Fehler"));
+            new SourceItemsLoadedMessage(5, 1, [], HasMore: false, Append: true, Error: "Fehler", request.RequestId));
 
         var browser = transition.Model.SourceBrowser;
         Assert.Single(browser.Items);
         Assert.False(browser.IsLoadingMore);
         // Fehler beim Anhängen setzt keinen Vollfehler — die Liste bleibt nutzbar.
         Assert.False(browser.HasError);
+        Assert.True(browser.AppendFailed);
     }
 
     /// <summary>Prüft Retry: nach leerem Fehler → lädt von Grund auf neu.</summary>

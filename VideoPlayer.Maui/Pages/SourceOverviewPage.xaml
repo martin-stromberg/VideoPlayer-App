@@ -69,6 +69,7 @@
         </ScrollView>
 
         <ActivityIndicator x:Name="InitialLoadingIndicator"
+                           AutomationId="InitialLoadingIndicator"
                            Grid.Row="2"
                            IsRunning="{Binding Model.SourceBrowser.IsLoading}"
                            IsVisible="{Binding Model.SourceBrowser.IsLoading}"
@@ -76,6 +77,7 @@
 
         <!-- Fehler beim Erstladen: Meldung + erneut versuchen -->
         <VerticalStackLayout x:Name="ErrorPanel"
+                             AutomationId="ErrorPanel"
                              Grid.Row="2"
                              Spacing="10"
                              IsVisible="False">
@@ -103,9 +105,11 @@
                         AutomationId="ItemsCollection"
                         Grid.Row="4"
                         SelectionMode="Single"
+                        ItemsUpdatingScrollMode="KeepScrollOffset"
                         SelectionChanged="OnMediaItemSelected"
                         RemainingItemsThreshold="6"
-                        RemainingItemsThresholdReached="OnRemainingItemsThresholdReached">
+                        RemainingItemsThresholdReached="OnRemainingItemsThresholdReached"
+                        Scrolled="OnItemsScrolled">
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical" Span="3" VerticalItemSpacing="14" HorizontalItemSpacing="14" />
             </CollectionView.ItemsLayout>
@@ -147,8 +151,9 @@
                                 Clicked="OnRetryClicked" />
                     </HorizontalStackLayout>
                     <ActivityIndicator x:Name="FooterLoadingIndicator"
-                                       IsRunning="{Binding Model.SourceBrowser.IsLoadingMore}"
-                                       IsVisible="{Binding Model.SourceBrowser.IsLoadingMore}"
+                                       AutomationId="FooterLoadingIndicator"
+                                       IsRunning="False"
+                                       IsVisible="False"
                                        Color="{StaticResource VpPrimary}" />
                 </Grid>
             </CollectionView.Footer>

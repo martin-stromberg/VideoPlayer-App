@@ -113,13 +113,23 @@ public class DevApiModelSnapshotTests
     [Fact]
     public void DevApiModelSnapshot_MapsSourceBrowser()
     {
+        var sessionId = Guid.NewGuid();
+        var pendingId = Guid.NewGuid();
         var model = new AppModel
         {
             SourceBrowser = new SourceBrowserState
             {
                 SourceId = 5,
+                SessionId = sessionId,
                 SelectedGenreId = 4,
                 SearchText = "Matrix",
+                PendingItemsRequestId = pendingId,
+                PendingItemsPage = 1,
+                PendingItemsAppend = true,
+                NextPage = 1,
+                HasMore = true,
+                IsLoadingMore = true,
+                Attempted = true,
                 Genres =
                 [
                     new SourceGenreItem { Id = 0, Name = "Alle" },
@@ -135,11 +145,50 @@ public class DevApiModelSnapshotTests
         var snapshot = DevApiModelSnapshot.FromModel(model);
 
         Assert.Equal(5, snapshot.SourceBrowserSourceId);
+        Assert.Equal(sessionId, snapshot.SourceBrowserSessionId);
         Assert.Equal(new[] { "Alle", "Komödie" }, snapshot.SourceBrowserGenreNames);
         Assert.Equal(4, snapshot.SourceBrowserSelectedGenreId);
         Assert.True(snapshot.SourceBrowserShowGenreFilter);
         Assert.Equal("Matrix", snapshot.SourceBrowserSearchText);
         Assert.Equal(new[] { "Eintrag A" }, snapshot.SourceBrowserItemTitles);
+        Assert.Equal(pendingId, snapshot.SourceBrowserPendingItemsRequestId);
+        Assert.Equal(1, snapshot.SourceBrowserPendingItemsPage);
+        Assert.True(snapshot.SourceBrowserPendingItemsAppend);
+        Assert.Equal(1, snapshot.SourceBrowserNextPage);
+        Assert.True(snapshot.SourceBrowserHasMore);
+        Assert.False(snapshot.SourceBrowserIsLoading);
+        Assert.True(snapshot.SourceBrowserIsLoadingMore);
+        Assert.True(snapshot.SourceBrowserAttempted);
+        Assert.Null(snapshot.SourceBrowserError);
+    }
+
+    /// <summary>GET /model serialisiert echte Pending- und abgeschlossene Abrufkennungen unverändert.</summary>
+    [Fact]
+    public async Task SourceResponseCompletion_SerializesCorrelatedReadOnlySnapshot()
+    {
+        var itemsId = Guid.NewGuid();
+        var genresId = Guid.NewGuid();
+        var completedId = Guid.NewGuid();
+        var model = new AppModel
+        {
+            SourceBrowser = new SourceBrowserState { PendingItemsRequestId = itemsId, PendingGenresRequestId = genresId }
+        };
+        SourceResponseDiagnostics.Shared.ObserveStarted(itemsId);
+        await SourceResponseDiagnostics.Shared.ObserveAsync(completedId, () => Task.CompletedTask);
+        var router = new msTools.DeveloperApi.DevApiRouter();
+        msTools.DeveloperApi.DevApiRouterExtensions.MapModel(router, () => SourceResponseDiagnostics.Shared.Capture(() => model));
+
+        var response = await router.RouteAsync(new msTools.DeveloperApi.DevApiRequest { Method = "GET", Path = "/model" },
+            TestContext.Current.CancellationToken);
+
+        using var json = JsonDocument.Parse(response.Body);
+        Assert.Equal(itemsId, json.RootElement.GetProperty("sourceBrowserPendingItemsRequestId").GetGuid());
+        Assert.Equal(genresId, json.RootElement.GetProperty("sourceBrowserPendingGenresRequestId").GetGuid());
+        Assert.Contains(itemsId, json.RootElement.GetProperty("sourceResponseStartedRequestIds").EnumerateArray().Select(e => e.GetGuid()));
+        Assert.Contains(completedId, json.RootElement.GetProperty("sourceResponseCompletedRequestIds").EnumerateArray().Select(e => e.GetGuid()));
+        Assert.DoesNotContain(itemsId, json.RootElement.GetProperty("sourceResponseCompletedRequestIds").EnumerateArray().Select(e => e.GetGuid()));
+        Assert.Equal(itemsId, model.SourceBrowser.PendingItemsRequestId);
+        Assert.Equal(genresId, model.SourceBrowser.PendingGenresRequestId);
     }
 
     /// <summary>Die JSON-Serialisierung nutzt camelCase-Feldnamen.</summary>

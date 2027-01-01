@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using VideoPlayer.Mvu;
 
 namespace VideoPlayer.Maui.Pages;
@@ -18,10 +17,19 @@ public partial class SourceOverviewPage : ContentPage
     // Stabile ItemsSource: SourceItemListSync gleicht sie granular mit
     // der Modell-Liste ab — ein Referenzwechsel pro Folgeseite würde
     // die Scrollposition auf den Listenanfang zurücksetzen.
-    private readonly ObservableCollection<SourceMediaItem> browserItems = [];
+    private readonly SourceMediaItemCollection browserItems = [];
     private long sourceId;
     private string? sourceName;
     private bool subscribed;
+    // Nach einem Append-Fehler darf die noch am Ende stehende Liste den
+    // Abruf nicht von selbst erneut auslösen. Erst eine echte Scroll-
+    // bewegung nach dem Fehler rüstet die Schwelle wieder; ein neuer
+    // Ladevorgang setzt diesen Fehlerzyklus zurück.
+    private bool appendRetrySuppressed;
+    private bool appendRetryRearmed;
+    private bool appendSuppressionBaselinePending;
+    private double appendSuppressionOffset;
+    private double lastVerticalOffset;
     // Der zuletzt aus dem Modell ins Suchfeld gespiegelte abgeschickte
     // Suchtext — Ausgangspunkt „noch nie gespiegelt", damit ein
     // vorhandener Filter beim ersten UpdateUi angezeigt wird.
@@ -85,12 +93,11 @@ public partial class SourceOverviewPage : ContentPage
 
     private void OnModelChanged(object? sender, EventArgs e)
     {
-        var model = mvuHost.Model;
         MainThread.BeginInvokeOnMainThread(() =>
         {
             if (subscribed)
             {
-                UpdateUi(model);
+                UpdateUi(mvuHost.Model);
             }
         });
     }
@@ -98,6 +105,24 @@ public partial class SourceOverviewPage : ContentPage
     private void UpdateUi(AppModel model)
     {
         var browser = model.SourceBrowser;
+        if (browser.IsLoading)
+        {
+            appendRetrySuppressed = false;
+            appendRetryRearmed = false;
+        }
+        else if (browser.IsLoadingMore)
+        {
+            appendRetryRearmed = false;
+        }
+
+        if (browser.AppendFailed
+            && !appendRetrySuppressed && !appendRetryRearmed)
+        {
+            appendRetrySuppressed = true;
+            appendSuppressionBaselinePending = true;
+            appendSuppressionOffset = lastVerticalOffset;
+        }
+
         // Granularer Abgleich: eine angehängte Folgeseite erzeugt nur
         // Add-Ereignisse am Ende — die CollectionView behält ihre
         // Scrollposition (kein Neuaufbau durch ItemsSource-Wechsel).
@@ -105,6 +130,11 @@ public partial class SourceOverviewPage : ContentPage
         ErrorPanel.IsVisible = browser.HasError && browser.Items.Count == 0;
         ErrorLabel.Text = browser.Error;
         FooterErrorPanel.IsVisible = browser.HasError && browser.Items.Count > 0;
+        // Der Footer-Ladezustand hängt damit nicht von der Binding-
+        // Weitergabe durch den CollectionView-Footer ab; er wird wie das
+        // Footer-Fehlerpanel zustandsgesteuert gesetzt.
+        FooterLoadingIndicator.IsVisible = browser.IsLoadingMore;
+        FooterLoadingIndicator.IsRunning = browser.IsLoadingMore;
         EmptyLabel.IsVisible = browser.ShowEmpty;
         ItemsCollection.IsVisible = !browser.ShowEmpty;
         // Den abgeschickten Modell-Suchtext nur bei einer Änderung ins
@@ -144,13 +174,40 @@ public partial class SourceOverviewPage : ContentPage
         }
     }
 
+    private void OnItemsScrolled(object? sender, ItemsViewScrolledEventArgs e)
+    {
+        const double rearmDistance = 20;
+        if (appendRetrySuppressed && appendSuppressionBaselinePending)
+        {
+            // Das Ausblenden des Lade-Footers verändert die Scrollhöhe;
+            // diese erste Positionsmeldung nach dem Fehler ist Layout-
+            // Settling und noch keine erneute Benutzergeste.
+            appendSuppressionBaselinePending = false;
+            appendSuppressionOffset = e.VerticalOffset;
+        }
+        else if (appendRetrySuppressed
+            && Math.Abs(e.VerticalOffset - appendSuppressionOffset) > rearmDistance)
+        {
+            appendRetrySuppressed = false;
+            appendRetryRearmed = true;
+        }
+
+        lastVerticalOffset = e.VerticalOffset;
+    }
+
     private void OnRemainingItemsThresholdReached(object? sender, EventArgs e)
     {
-        _ = mvuHost.DispatchAsync(new SourceItemsNextPageRequestedMessage());
+        if (!appendRetrySuppressed)
+        {
+            _ = mvuHost.DispatchAsync(new SourceItemsNextPageRequestedMessage());
+        }
     }
 
     private void OnRetryClicked(object? sender, EventArgs e)
     {
+        appendRetrySuppressed = false;
+        appendRetryRearmed = false;
+        appendSuppressionBaselinePending = false;
         _ = mvuHost.DispatchAsync(new SourceItemsRetryRequestedMessage());
     }
 }
