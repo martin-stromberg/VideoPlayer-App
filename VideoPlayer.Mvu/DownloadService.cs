@@ -131,6 +131,8 @@ public sealed class DownloadService
     private readonly SemaphoreSlim pumpGate = new(1, 1);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> runningTransfers = new();
     private readonly ConcurrentDictionary<string, DateTime> lastProgressEmit = new();
+    private int pumpActivity;
+    private int transferActivity;
 
     /// <summary>Erstellt den Dienst mit der produktiven HTTP- und Datei-Behandlung.</summary>
     /// <param name="authSession">Sitzungsdienst mit dem angemeldeten API-Client und der Server-Basisadresse.</param>
@@ -1279,57 +1281,85 @@ public sealed class DownloadService
 
     private async Task PumpQueueAsync(AppSettings settings)
     {
+        Interlocked.Increment(ref pumpActivity);
         try
         {
-            await pumpGate.WaitAsync();
-        }
-        catch (ObjectDisposedException)
-        {
-            return;
-        }
-
-        try
-        {
-            // WLAN-Bedingung: wartende Aufträge bleiben eingeplant und
-            // werden bei der nächsten Pump-Gelegenheit (Netzwerkwechsel)
-            // gestartet.
-            if (settings.WifiOnlyDownloads && !networkMonitor.IsWifi)
+            try
+            {
+                await pumpGate.WaitAsync();
+            }
+            catch (ObjectDisposedException)
             {
                 return;
             }
 
-            while (runningTransfers.Count < MaxParallelDownloads)
+            try
             {
-                var entry = await NextQueuedEntryAsync();
-                if (entry is null)
+                // WLAN-Bedingung: wartende Aufträge bleiben eingeplant und
+                // werden bei der nächsten Pump-Gelegenheit (Netzwerkwechsel)
+                // gestartet.
+                if (settings.WifiOnlyDownloads && !networkMonitor.IsWifi)
                 {
-                    break;
+                    return;
                 }
 
-                var key = ManifestKey(entry.VideoType, entry.VideoId);
-                var cts = new CancellationTokenSource();
-                if (!runningTransfers.TryAdd(key, cts))
+                while (runningTransfers.Count < MaxParallelDownloads)
                 {
-                    cts.Dispose();
-                    continue;
-                }
+                    var entry = await NextQueuedEntryAsync();
+                    if (entry is null)
+                    {
+                        break;
+                    }
 
-                if (GetUsedBytes() >= QuotaBytesFor(settings))
-                {
-                    runningTransfers.TryRemove(key, out _);
-                    cts.Dispose();
-                    await SetStateAsync(entry, DownloadState.Failed, ErrorQuotaExceeded);
-                    continue;
-                }
+                    var key = ManifestKey(entry.VideoType, entry.VideoId);
+                    var cts = new CancellationTokenSource();
+                    if (!runningTransfers.TryAdd(key, cts))
+                    {
+                        cts.Dispose();
+                        continue;
+                    }
 
-                var usedAtStart = GetUsedBytes();
-                await SetStateAsync(entry, DownloadState.Downloading, null);
-                _ = TransferAsync(entry, settings, cts, usedAtStart);
+                    if (GetUsedBytes() >= QuotaBytesFor(settings))
+                    {
+                        runningTransfers.TryRemove(key, out _);
+                        cts.Dispose();
+                        await SetStateAsync(entry, DownloadState.Failed, ErrorQuotaExceeded);
+                        continue;
+                    }
+
+                    var usedAtStart = GetUsedBytes();
+                    await SetStateAsync(entry, DownloadState.Downloading, null);
+                    Interlocked.Increment(ref transferActivity);
+                    _ = TransferAsync(entry, settings, cts, usedAtStart);
+                }
+            }
+            finally
+            {
+                pumpGate.Release();
             }
         }
         finally
         {
-            pumpGate.Release();
+            Interlocked.Decrement(ref pumpActivity);
+        }
+    }
+
+    /// <summary>Wartet, bis keine Queue-Pumpe und kein Transfer dieses Dienstes mehr aktiv ist.</summary>
+    /// <param name="timeout">Maximale Wartezeit.</param>
+    /// <param name="cancellationToken">Bricht das Warten ab.</param>
+    /// <returns>Eine abgeschlossene Aufgabe, sobald der Dienst leerläuft.</returns>
+    /// <exception cref="TimeoutException">Die Aktivität endet nicht innerhalb der maximalen Wartezeit.</exception>
+    internal async Task WaitForIdleAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!runningTransfers.IsEmpty || Volatile.Read(ref pumpActivity) != 0 || Volatile.Read(ref transferActivity) != 0)
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException("Download-Dienst erreicht keinen Leerlauf.");
+            }
+
+            await Task.Delay(20, cancellationToken);
         }
     }
 
@@ -1483,6 +1513,7 @@ public sealed class DownloadService
             }
 
             PumpQueue(settings);
+            Interlocked.Decrement(ref transferActivity);
         }
     }
 
