@@ -9,7 +9,9 @@ namespace VideoPlayer.Mvu;
 /// <c>CollectionChanged</c>-Ereignisse. Ein nachgeladener Seiten-Anhang
 /// löst so ausschließlich <c>Add</c>-Ereignisse am Ende aus — die
 /// CollectionView behält ihre Scrollposition, statt wie bei einem
-/// ItemsSource-Referenzwechsel an den Listenanfang zu springen.
+/// ItemsSource-Referenzwechsel an den Listenanfang zu springen. Auf
+/// Plattformen mit verzögerter nativer Aktualisierung wird ein
+/// Mehrfach-Anhang als eine gebündelte Einfügung gemeldet.
 /// Identität eines Eintrags ist die <see cref="SourceMediaItem.Id"/>:
 /// das gemeinsame Präfix bleibt unverändert, alles danach wird dem
 /// Modellstand angepasst (Erstladen, Filter-/Suchwechsel ersetzen die
@@ -29,6 +31,14 @@ public static class SourceItemListSync
         SourceMediaItemCollection viewItems,
         IReadOnlyList<SourceMediaItem> items)
     {
+        Sync(viewItems, items, OperatingSystem.IsWindows());
+    }
+
+    internal static void Sync(
+        SourceMediaItemCollection viewItems,
+        IReadOnlyList<SourceMediaItem> items,
+        bool appendItemsIndividually)
+    {
         ArgumentNullException.ThrowIfNull(viewItems);
         ArgumentNullException.ThrowIfNull(items);
 
@@ -39,20 +49,33 @@ public static class SourceItemListSync
             prefix++;
         }
 
-        if (prefix < viewItems.Count)
+        var initialFill = viewItems.Count == 0 && items.Count > 0;
+        if (prefix < viewItems.Count || initialFill)
         {
-            // Ersetzungen gebündelt als ein Reset melden: einzelne
-            // RemoveAt-Folgen können die Windows-CollectionView reentrant
-            // in ihrer CollectionChanged-Verarbeitung machen.
+            // Ersetzungen und die Erstbefüllung gebündelt als ein Reset
+            // melden: einzelne RemoveAt-/Add-Folgen können die plattform-
+            // eigenen CollectionViews reentrant bzw. bei verzögerter
+            // nativer Aktualisierung inkonsistent machen.
             viewItems.ReplaceTail(prefix, items);
             return;
         }
 
-        // Reines Anhängen bleibt granular (ausschließlich Add-Ereignisse
-        // am Ende → die CollectionView behält ihre Scrollposition).
-        for (var i = prefix; i < items.Count; i++)
+        // Reines Anhängen bleibt eine Add-Benachrichtigung am Ende, damit
+        // die CollectionView ihre Scrollposition behält. Auf Windows bleibt
+        // die bereits stabil geprüfte granulare Meldung erhalten; Plattformen
+        // mit verzögerter nativer Aktualisierung erhalten die Einträge als
+        // eine atomare Mehrfach-Einfügung, damit Datenquelle und nativer
+        // Adapter denselben Endstand sehen.
+        if (appendItemsIndividually)
         {
-            viewItems.Add(items[i]);
+            for (var i = prefix; i < items.Count; i++)
+            {
+                viewItems.Add(items[i]);
+            }
+        }
+        else
+        {
+            viewItems.AppendTail(prefix, items);
         }
     }
 }

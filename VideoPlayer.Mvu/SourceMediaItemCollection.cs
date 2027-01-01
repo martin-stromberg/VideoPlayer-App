@@ -9,8 +9,9 @@ namespace VideoPlayer.Mvu;
 /// Sammelersatz des veränderten Endabschnitts. Einzelne <c>RemoveAt</c>-Bursts
 /// erzeugen unter Windows reentrante <c>CollectionChanged</c>-Verarbeitung in der
 /// CollectionView; der Sammelersatz meldet den Austausch daher als genau ein
-/// <c>Reset</c>-Ereignis. Reine Seitenanhänge verwenden weiterhin einzelne
-/// <c>Add</c>-Ereignisse am Ende, damit die Scrollposition erhalten bleibt.
+/// <c>Reset</c>-Ereignis. Reine Seitenanhänge können plattformabhängig als
+/// gebündelte <c>Add</c>-Einfügung gemeldet werden, damit native Adapter die
+/// Datenquelle atomar mit denselben Einträgen nachführen.
 /// </summary>
 public sealed class SourceMediaItemCollection : ObservableCollection<SourceMediaItem>
 {
@@ -40,5 +41,39 @@ public sealed class SourceMediaItemCollection : ObservableCollection<SourceMedia
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
         OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+    }
+
+    /// <summary>
+    /// Hängt die ab <paramref name="startIndex"/> neuen Einträge an und meldet
+    /// sie als genau eine gebündelte Einfügung am Ende.
+    /// </summary>
+    /// <param name="startIndex">Erster neuer Index; muss dem aktuellen Listenende entsprechen.</param>
+    /// <param name="items">Vollständige Zielfolge einschließlich bereits vorhandener Einträge.</param>
+    public void AppendTail(int startIndex, IReadOnlyList<SourceMediaItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(startIndex, items.Count);
+        if (startIndex != Count)
+            throw new ArgumentOutOfRangeException(nameof(startIndex));
+
+        var added = new List<SourceMediaItem>();
+        for (var index = startIndex; index < items.Count; index++)
+        {
+            Items.Add(items[index]);
+            added.Add(items[index]);
+        }
+
+        if (added.Count == 0)
+        {
+            return;
+        }
+
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(
+            NotifyCollectionChangedAction.Add,
+            added,
+            startIndex));
     }
 }

@@ -52,7 +52,9 @@ namespace VideoPlayer.Maui
             builder.Services.AddSingleton<DeviceTokenService>();
             builder.Services.AddSingleton<AuthSessionService>();
             builder.Services.AddSingleton<IAppEffectHandler, ShellAppEffectHandler>();
-            builder.Services.AddSingleton<MvuHost>();
+            builder.Services.AddSingleton(sp => new MvuHost(
+                sp.GetRequiredService<IAppEffectHandler>(),
+                logger: sp.GetRequiredService<ILogger<MvuHost>>()));
 
             // Lokale Datenhaltung: Profil-Isolation, normale und sichere Ablage,
             // Einstellungs-/Geheimnisdienste und getrennte Datenbanken.

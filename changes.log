@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2027-01-01 — Quellen-Browsing: gefilterte Listen auf iOS atomar aufbauen (Issue #113)
+
+- Die Erstbefüllung und der vollständige Ersetzungspfad der Quellenliste melden ihre Änderung jetzt als einen gebündelten Reset statt als Folge einzelner Einfügungen. Dadurch kann die iOS-CollectionView bei schnellen Genrewechseln keine veraltete native Buchführung gegenüber der bereits aktualisierten .NET-Liste mehr aufbauen; das im Produktivprotokoll belegte fehlerhafte Einfügen nach einem Filterwechsel entfällt. Reine Folgeseiten-Anhänge bleiben `Add`-Benachrichtigungen am Ende, damit die Scrollposition erhalten bleibt; auf Windows weiterhin granular, auf Plattformen mit verzögerter nativer Aktualisierung wie iOS als eine atomare Mehrfach-Einfügung statt vieler einzelner nativer Einfügungen in demselben UI-Frame.
+- Der MVU-Host isoliert fehlgeschlagene `PropertyChanged`-/`ModelChanged`-Subscriber einzeln und protokolliert sie. Eine Ausnahme in einer UI-Aktualisierung kann dadurch die übrigen Benachrichtigungen und die fachliche Effektkette nicht mehr abbrechen.
+- Die plattformspezifische Ausführung auf einem realen iOS-Gerät ist mit dieser Änderung nicht erneut bewiesen; der Nachweis basiert auf der Protokollanalyse, den plattformneutralen Regressionstests und der nachvollzogenen Verarbeitung der iOS-CollectionView-Implementierung.
+
 ## 2026-12-29 — Quellen-Browsing: veraltete Antworten verwerfen (Issue #113)
 
 - Eintrags- und Genreabrufe erhalten für jeden Versuch eine eigene Kennung. Der Browser nimmt nur Antworten zur aktiven Sitzung sowie zur erwarteten Seite und Ladeart an; alte Erfolge, Fehler und doppelte Antworten ändern die sichtbare Liste und Ladezustände nicht mehr.
