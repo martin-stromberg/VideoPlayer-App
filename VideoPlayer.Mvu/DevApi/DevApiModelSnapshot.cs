@@ -245,6 +245,45 @@ public sealed record DevApiModelSnapshot
     /// <summary>Anzeigetitel der geladenen Einträge des Quellen-Browsers (Anzeigereihenfolge).</summary>
     public IReadOnlyList<string> SourceBrowserItemTitles { get; init; } = [];
 
+    /// <summary>Kennung des ausstehenden Eintragsabrufs; nur zur Korrelation von Debug-Nachweisen.</summary>
+    public Guid? SourceBrowserPendingItemsRequestId { get; init; }
+
+    /// <summary>Kennung des ausstehenden Genreabrufs; nur zur Korrelation von Debug-Nachweisen.</summary>
+    public Guid? SourceBrowserPendingGenresRequestId { get; init; }
+
+    /// <summary>Kennung der aktuellen Browsing-Sitzung; nur zur Korrelation von Debug-Nachweisen.</summary>
+    public Guid SourceBrowserSessionId { get; init; }
+
+    /// <summary>Erwartete Seite des ausstehenden Eintragsabrufs.</summary>
+    public int? SourceBrowserPendingItemsPage { get; init; }
+
+    /// <summary>Erwarteter Anhängemodus des ausstehenden Eintragsabrufs.</summary>
+    public bool? SourceBrowserPendingItemsAppend { get; init; }
+
+    /// <summary>Nächste zu ladende Seite des Quellen-Browsers (0-basiert).</summary>
+    public int SourceBrowserNextPage { get; init; }
+
+    /// <summary>Der Browser erwartet weitere Seiten.</summary>
+    public bool SourceBrowserHasMore { get; init; }
+
+    /// <summary>Erste Seite / gefilterte Liste lädt.</summary>
+    public bool SourceBrowserIsLoading { get; init; }
+
+    /// <summary>Eine Folgeseite lädt.</summary>
+    public bool SourceBrowserIsLoadingMore { get; init; }
+
+    /// <summary>Mindestens ein Browser-Ladeversuch wurde abgeschlossen.</summary>
+    public bool SourceBrowserAttempted { get; init; }
+
+    /// <summary>Fehlertext des letzten Ersetz-Laufs; <c>null</c> = kein Fehler.</summary>
+    public string? SourceBrowserError { get; init; }
+
+    /// <summary>Letzte tatsächlich gestartete Quellenabrufe; nur zur Unterscheidung von Effektstart und Netzwerkversand.</summary>
+    public IReadOnlyList<Guid> SourceResponseStartedRequestIds { get; init; } = [];
+
+    /// <summary>Letzte vollständig verarbeitete Quellenantworten; umfasst auch unverändert verworfene Antworten.</summary>
+    public IReadOnlyList<Guid> SourceResponseCompletedRequestIds { get; init; } = [];
+
     /// <summary>Erzeugt den Snapshot aus dem aktuellen Modell.</summary>
     /// <param name="model">Das unveränderliche App-Modell.</param>
     /// <returns>Der serialisierbare Auszug.</returns>
@@ -356,7 +395,18 @@ public sealed record DevApiModelSnapshot
             SourceBrowserSelectedGenreId = model.SourceBrowser.SelectedGenreId,
             SourceBrowserShowGenreFilter = model.SourceBrowser.ShowGenreFilter,
             SourceBrowserSearchText = model.SourceBrowser.SearchText,
-            SourceBrowserItemTitles = model.SourceBrowser.Items.Select(i => i.Title).ToList()
+            SourceBrowserItemTitles = model.SourceBrowser.Items.Select(i => i.Title).ToList(),
+            SourceBrowserPendingItemsRequestId = model.SourceBrowser.PendingItemsRequestId,
+            SourceBrowserPendingGenresRequestId = model.SourceBrowser.PendingGenresRequestId,
+            SourceBrowserSessionId = model.SourceBrowser.SessionId,
+            SourceBrowserPendingItemsPage = model.SourceBrowser.PendingItemsPage,
+            SourceBrowserPendingItemsAppend = model.SourceBrowser.PendingItemsAppend,
+            SourceBrowserNextPage = model.SourceBrowser.NextPage,
+            SourceBrowserHasMore = model.SourceBrowser.HasMore,
+            SourceBrowserIsLoading = model.SourceBrowser.IsLoading,
+            SourceBrowserIsLoadingMore = model.SourceBrowser.IsLoadingMore,
+            SourceBrowserAttempted = model.SourceBrowser.Attempted,
+            SourceBrowserError = model.SourceBrowser.Error
         };
     }
 }

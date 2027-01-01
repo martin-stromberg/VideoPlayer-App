@@ -436,10 +436,15 @@ public static class DevApiVisualTree
         }
 
         if (element is Shell shell
-            && shell.CurrentPage is { } currentPage
-            && !children.Contains(currentPage))
+            && shell.CurrentPage is { } currentPage)
         {
-            children.Add(currentPage);
+            // Während eines Pop/Push-Übergangs kann die zuletzt verlassene
+            // Seite noch als logisches Kind der ShellSection existieren.
+            // Die aktuell angezeigte Seite muss daher bei gleichen
+            // AutomationIds zuerst gefunden werden; der übrige Baum bleibt
+            // für Diagnosezwecke vollständig erhalten.
+            children.Remove(currentPage);
+            children.Insert(0, currentPage);
         }
 
         return children;

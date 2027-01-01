@@ -164,6 +164,18 @@ public class TvOsBrowsingContractTests
         Assert.Contains("SourceItemsLoadedMessage", handler, StringComparison.Ordinal);
     }
 
+    /// <summary>Der tvOS-Handler trägt die Effektkennung durch Erfolg, Fehler und Genre-Fallback.</summary>
+    [Fact]
+    public void TvOsBrowsing_SourceResponses_ForwardRequestIds()
+    {
+        var handler = TvOsFile("Services", "TvosAppEffectHandler.cs");
+        var genres = handler[handler.IndexOf("private async Task LoadSourceGenresAsync", StringComparison.Ordinal)..handler.IndexOf("private async Task LoadSourceItemsAsync", StringComparison.Ordinal)];
+        var items = handler[handler.IndexOf("private async Task LoadSourceItemsAsync", StringComparison.Ordinal)..handler.IndexOf("private async Task LoadMediaDetailsAsync", StringComparison.Ordinal)];
+
+        Assert.Contains("new SourceGenresLoadedMessage(genres.SourceId, items, genres.RequestId)", genres, StringComparison.Ordinal);
+        Assert.Contains("items.Append, error, items.RequestId", items, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Prüft: der Poster-Dienst lädt Quellen-Icons über den
     /// Source-Icons-Endpunkt mit eigenem Schlüsselraum.

@@ -651,6 +651,62 @@ public sealed class UiDriver : IDisposable
         File.WriteAllLines(path, lines);
     }
 
+    /// <summary>Captures only the actual test app window after bringing it to the foreground.</summary>
+    /// <param name="path">PNG destination.</param>
+    public void CaptureWindow(string path)
+    {
+        window.Focus();
+        Thread.Sleep(500);
+        window.CaptureToFile(path);
+    }
+
+    /// <summary>Scrollt über die echte UIA-Eingabekette aufwärts aus der Nachladeschwelle.</summary>
+    /// <param name="automationId">AutomationId des Containers.</param>
+    public void ScrollUp(string automationId)
+    {
+        var element = FindByAutomationId(automationId);
+        var scroll = FindScrollPattern(element);
+        if (scroll is not null && scroll.VerticallyScrollable.ValueOrDefault)
+        {
+            scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeDecrement);
+            scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeDecrement);
+        }
+        else
+        {
+            var bounds = element.BoundingRectangle;
+            FlaUI.Core.Input.Mouse.MoveTo(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+            FlaUI.Core.Input.Mouse.Scroll(6);
+        }
+        Thread.Sleep(400);
+    }
+
+    /// <summary>Scrollt für die getrennte Anfangsprüfung an den Listenanfang.</summary>
+    /// <param name="automationId">AutomationId des Containers.</param>
+    public void ScrollToStart(string automationId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        do
+        {
+            ScrollUp(automationId);
+            if (GetVerticalScrollPercent(automationId) <= 0.1) return;
+        } while (DateTime.UtcNow < deadline);
+        throw new TimeoutException($"Der Listenanfang von '{automationId}' wurde nicht erreicht.");
+    }
+
+    /// <summary>Prüft einen Titel im sichtbaren Containerbereich ohne ihn einzuscrollen.</summary>
+    /// <param name="automationId">AutomationId des Containers.</param>
+    /// <param name="name">Anzeigetitel.</param>
+    /// <returns>Ob UIA den Titel tatsächlich innerhalb des sichtbaren Bereichs meldet.</returns>
+    public bool IsNameVisibleWithin(string automationId, string name)
+    {
+        var container = FindByAutomationId(automationId);
+        var viewport = System.Drawing.Rectangle.Intersect(container.BoundingRectangle, window.BoundingRectangle);
+        return container.FindAllDescendants(Conditions.ByName(name)).Any(element =>
+            !element.Properties.IsOffscreen.ValueOrDefault
+            && element.BoundingRectangle.Width > 0 && element.BoundingRectangle.Height > 0
+            && viewport.Contains(element.BoundingRectangle));
+    }
+
     private static void DumpElement(AutomationElement element, int depth, List<string> lines)
     {
         string name, automationId, controlType;

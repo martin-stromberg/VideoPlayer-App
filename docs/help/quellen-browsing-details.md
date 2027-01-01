@@ -69,8 +69,19 @@ Navigationsstack geschoben):
   Poster, bleibt der Titel lesbar.
 - **Seitenweises Nachladen:** beim Erreichen des Listenendes wird die
   nächste Seite (`size` = 20, Wert des Altbestands) automatisch
-  angehängt; scheitert das Nachladen, bietet die Fußzeile „Erneut
-  versuchen" — die geladenen Einträge bleiben stehen.
+  angehängt; scheitert das Nachladen, bleiben die bereits geladenen
+  Einträge stehen. Ein solcher Appendfehler löst an der Endposition
+  keinen automatischen neuen Abruf aus: erst eine neue reale
+  Scrollbewegung aktiviert den bestehenden Wiederholungsweg wieder —
+  die erste Scrollpositionsmeldung nach dem Fehler gilt als
+  Layout-Settling, nicht als Benutzergeste.
+- **Aktualität der Antworten:** jeder Genre- und Eintragsabruf erhält
+  eine eigene Versuchskennung innerhalb der Sitzung der geöffneten
+  Quelle. Verspätet eintreffende Antworten überholter Abrufe — etwa
+  nach einem schnellen Genre- oder Suchwechsel, erneutem Öffnen der
+  Quelle oder einem Retry — werden verworfen und verändern weder die
+  sichtbare Liste noch Genre-Leiste, Fehler- oder Ladezustände; nur
+  die aktuell erwartete Antwort wird angewendet (Issue #113).
 - **Scrollposition beim Nachladen:** die Trefferliste bleibt beim
   Anhängen einer Folgeseite an der bisherigen Position — die neuen
   Einträge erscheinen am Ende, ohne dass die Ansicht an den Anfang
@@ -78,11 +89,20 @@ Navigationsstack geschoben):
   die `SourceItemListSync` granular mit der unveränderlichen
   Modell-Liste abgleicht (gemeinsames Präfix per `Id`, Anhänge erzeugen
   nur `Add`-Ereignisse) — ein `ItemsSource`-Referenzwechsel pro
-  Folgeseite, der den Ansichts-Reset verursachte, entfällt. Erstladen,
+  Folgeseite, der den Ansichts-Reset verursachte, entfällt. Ergänzend
+  steht die CollectionView auf `ItemsUpdatingScrollMode="KeepScrollOffset"`,
+  damit Windows beim granularen Anhängen die Position nicht zum
+  Listenanfang verschiebt. Erstladen,
   Genre-Wechsel und neue Suche ersetzen die Liste dagegen bewusst
   komplett und zeigen sie wieder von Anfang an; das gilt für die
   ungefilterte Liste wie für Such- und Genre-Treffer (gleicher
-  Anzeige- und Nachladepfad).
+  Anzeige- und Nachladepfad). Solche Ersetzungen meldet die Liste
+  gebündelt als ein `Reset`-Ereignis (`SourceMediaItemCollection.ReplaceTail`),
+  weil einzelne `RemoveAt`-Folgen die Windows-CollectionView reentrant
+  in ihrer `CollectionChanged`-Verarbeitung machen konnten; der
+  Ladezustand der Fußzeile wird wegen der unzuverlässigen
+  Footer-Bindingpropagation zustandsgesteuert aus `IsLoadingMore`
+  gesetzt statt gebunden.
 - **Rückkehr** aus einer Detailseite stellt Genre-Filter, Suchtext und
   Listenstand wieder her — kein erneutes Laden; der zuletzt
   abgeschickte Suchtext steht als erkennbarer aktiver Filter weiterhin

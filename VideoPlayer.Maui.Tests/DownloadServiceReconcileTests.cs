@@ -26,6 +26,7 @@ public class DownloadServiceReconcileTests : IDisposable
     private readonly AuthSessionService authSession;
     private readonly CacheDatabase cache;
     private readonly FakeNetworkMonitor networkMonitor = new();
+    private readonly List<DownloadService> services = [];
 
     /// <summary>Initialisiert eine neue Instanz der Testklasse <c>DownloadServiceReconcileTests</c>.</summary>
     public DownloadServiceReconcileTests()
@@ -51,6 +52,16 @@ public class DownloadServiceReconcileTests : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        foreach (var service in services)
+        {
+            service.DeleteAllAsync().GetAwaiter().GetResult();
+        }
+
+        foreach (var service in services)
+        {
+            service.WaitForIdleAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+        }
+
         SQLite.SQLiteAsyncConnection.ResetPool();
         for (var attempt = 0; attempt < 30; attempt++)
         {
@@ -70,11 +81,16 @@ public class DownloadServiceReconcileTests : IDisposable
         }
     }
 
-    private DownloadService CreateService() => new(
-        authSession, secrets, cache, layout, networkMonitor,
-        () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
-        File.Exists,
-        null);
+    private DownloadService CreateService()
+    {
+        var service = new DownloadService(
+            authSession, secrets, cache, layout, networkMonitor,
+            () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
+            File.Exists,
+            null);
+        services.Add(service);
+        return service;
+    }
 
     private async Task LoginAsync()
     {

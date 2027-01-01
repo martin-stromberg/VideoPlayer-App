@@ -338,10 +338,12 @@ public sealed record SourceBrowserOpenedMessage(long SourceId, string SourceName
 /// <summary>Die Genres der geöffneten Quelle wurden geladen (inkl. „Alle"-Eintrag).</summary>
 /// <param name="SourceId">Id der Quelle, zu der die Genres gehören.</param>
 /// <param name="Genres">Die geladenen Genres inklusive „Alle"-Eintrag.</param>
+/// <param name="RequestId">Kennung des beantworteten Abrufversuchs.</param>
 /// <returns>Nachricht mit dem Ladeergebnis der Genres.</returns>
 public sealed record SourceGenresLoadedMessage(
     long SourceId,
-    IReadOnlyList<SourceGenreItem> Genres) : AppMessage;
+    IReadOnlyList<SourceGenreItem> Genres,
+    Guid RequestId) : AppMessage;
 
 /// <summary>
 /// Eine Eintragsseite der Quelle wurde geladen (<paramref name="Append"/> =
@@ -354,6 +356,7 @@ public sealed record SourceGenresLoadedMessage(
 /// <param name="HasMore"><c>true</c>, solange weitere Seiten erwartet werden.</param>
 /// <param name="Append"><c>true</c> = Folgeseite anhängen, <c>false</c> = Liste ersetzen.</param>
 /// <param name="Error">Fehlertext bei Fehlschlag; <c>null</c> bei Erfolg.</param>
+/// <param name="RequestId">Kennung des beantworteten Abrufversuchs.</param>
 /// <returns>Nachricht mit dem Ladeergebnis der Eintragsseite.</returns>
 public sealed record SourceItemsLoadedMessage(
     long SourceId,
@@ -361,7 +364,8 @@ public sealed record SourceItemsLoadedMessage(
     IReadOnlyList<SourceMediaItem> Items,
     bool HasMore,
     bool Append,
-    string? Error) : AppMessage;
+    string? Error,
+    Guid RequestId) : AppMessage;
 
 /// <summary>Ein Genre-Filter wurde gewählt (<paramref name="GenreId"/> 0 = „Alle").</summary>
 /// <param name="GenreId">Id des gewählten Genres; 0 = „Alle" (kein Filter).</param>

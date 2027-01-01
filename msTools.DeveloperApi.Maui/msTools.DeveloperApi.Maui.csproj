@@ -20,7 +20,7 @@
     <!-- Wie in VideoPlayer.Maui.csproj: expliziter Pin, sonst loest das
          Projekt die implizite Workload-Version auf und die App-PRI-
          Generierung sieht zwei MAUI-Versionen (PRI175/PRI277). -->
-    <MauiPackageVersion>10.0.90</MauiPackageVersion>
+    <MauiPackageVersion>10.0.130</MauiPackageVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using VideoPlayer.Mvu;
 
@@ -7,11 +6,11 @@ namespace VideoPlayer.Maui.Tests;
 /// <summary>
 /// Granularer Aktualisierungspfad der Quellen-Eintragsliste (Issue #49,
 /// Schritt 3): <see cref="SourceItemListSync"/> gleicht die gebundene
-/// <see cref="ObservableCollection{T}"/> in-place mit der Modell-Liste
+/// <see cref="SourceMediaItemCollection"/> in-place mit der Modell-Liste
 /// ab — eine nachgeladene Folgeseite löst nur <c>Add</c>-Ereignisse am
 /// Ende aus (kein <c>Reset</c>/<c>Remove</c>), sodass die CollectionView
 /// ihre Scrollposition behält; Erstladen, Genre-Wechsel und neue Suche
-/// ersetzen die Liste ab der ersten abweichenden Position.
+/// ersetzen die Liste ab der ersten abweichenden Position gebündelt.
 /// </summary>
 public class SourceItemListSyncTests
 {
@@ -22,7 +21,7 @@ public class SourceItemListSyncTests
     [Fact]
     public void Sync_AppendOnly_AddsTail_WithoutReset()
     {
-        var viewItems = new ObservableCollection<SourceMediaItem>();
+        var viewItems = new SourceMediaItemCollection();
         var page1 = new[] { Item(1), Item(2), Item(3) };
         SourceItemListSync.Sync(viewItems, page1);
         var first = viewItems[0];
@@ -53,7 +52,7 @@ public class SourceItemListSyncTests
     [Fact]
     public void Sync_ChangedPrefix_ReplacesFromDivergence()
     {
-        var viewItems = new ObservableCollection<SourceMediaItem>();
+        var viewItems = new SourceMediaItemCollection();
         SourceItemListSync.Sync(viewItems, [Item(1), Item(2), Item(3)]);
 
         // Neue Trefferliste einer Suche — weicht ab Position 0 ab.
@@ -68,7 +67,7 @@ public class SourceItemListSyncTests
     [Fact]
     public void Sync_PartialPrefix_KeepsSharedHead()
     {
-        var viewItems = new ObservableCollection<SourceMediaItem>();
+        var viewItems = new SourceMediaItemCollection();
         SourceItemListSync.Sync(viewItems, [Item(1), Item(2), Item(3)]);
         var head = viewItems[0];
 
@@ -83,7 +82,7 @@ public class SourceItemListSyncTests
     [Fact]
     public void Sync_ShorterModel_RemovesTail()
     {
-        var viewItems = new ObservableCollection<SourceMediaItem>();
+        var viewItems = new SourceMediaItemCollection();
         SourceItemListSync.Sync(viewItems, [Item(1), Item(2), Item(3)]);
         var head = viewItems[0];
 
@@ -97,7 +96,7 @@ public class SourceItemListSyncTests
     [Fact]
     public void Sync_Unchanged_NoNotifications()
     {
-        var viewItems = new ObservableCollection<SourceMediaItem>();
+        var viewItems = new SourceMediaItemCollection();
         SourceItemListSync.Sync(viewItems, [Item(1), Item(2)]);
         var events = 0;
         viewItems.CollectionChanged += (_, _) => events++;
@@ -112,7 +111,7 @@ public class SourceItemListSyncTests
     [Fact]
     public void Sync_EmptyModel_Clears()
     {
-        var viewItems = new ObservableCollection<SourceMediaItem>();
+        var viewItems = new SourceMediaItemCollection();
         SourceItemListSync.Sync(viewItems, [Item(1), Item(2)]);
 
         SourceItemListSync.Sync(viewItems, []);

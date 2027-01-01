@@ -263,6 +263,18 @@ public class SourcesContractTests
         Assert.Contains("CachedListsChangedMessage", handler, StringComparison.Ordinal);
     }
 
+    /// <summary>Der MAUI-Handler trägt die Effektkennung durch Erfolg, Fehler und Genre-Fallback.</summary>
+    [Fact]
+    public void EffectHandler_SourceResponses_ForwardRequestIds()
+    {
+        var handler = Read("VideoPlayer.Maui", "Services", "ShellAppEffectHandler.cs");
+        var genres = handler[handler.IndexOf("private async Task LoadSourceGenresAsync", StringComparison.Ordinal)..handler.IndexOf("private async Task LoadSourceItemsAsync", StringComparison.Ordinal)];
+        var items = handler[handler.IndexOf("private async Task LoadSourceItemsAsync", StringComparison.Ordinal)..handler.IndexOf("private async Task LoadMediaDetailsAsync", StringComparison.Ordinal)];
+
+        Assert.Contains("new SourceGenresLoadedMessage(genres.SourceId, items, genres.RequestId)", genres, StringComparison.Ordinal);
+        Assert.Contains("items.Append, error, items.RequestId", items, StringComparison.Ordinal);
+    }
+
     /// <summary>Prüft EffectHandler: die Quellen-Navigation schiebt keine identische Seite, wenn die Quelle bereits oben liegt.</summary>
     [Fact]
     public void EffectHandler_SkipsPush_WhenSameSourceOverviewIsTopmost()

@@ -217,8 +217,9 @@ public sealed record NavigateToSourceOverviewEffect(
 
 /// <summary>Genres einer Quelle laden (Ergebnis: <c>SourceGenresLoadedMessage</c>).</summary>
 /// <param name="SourceId">Id der Quelle, deren Genres geladen werden.</param>
+/// <param name="RequestId">Kennung dieses Abrufversuchs.</param>
 /// <returns>Effekt-Datensatz für das Laden der Genres.</returns>
-public sealed record LoadSourceGenresEffect(long SourceId) : AppEffect;
+public sealed record LoadSourceGenresEffect(long SourceId, Guid RequestId) : AppEffect;
 
 /// <summary>
 /// Eine Eintragsseite einer Quelle laden — <c>api/items</c> mit
@@ -229,13 +230,15 @@ public sealed record LoadSourceGenresEffect(long SourceId) : AppEffect;
 /// <param name="SearchText">Suchtext; <c>null</c>/leer = keine Suche.</param>
 /// <param name="GenreId">Genre-Filter; <c>null</c>/0 = kein Filter.</param>
 /// <param name="Append"><c>true</c> = Folgeseite an die Liste anhängen, <c>false</c> = Liste ersetzen.</param>
+/// <param name="RequestId">Kennung dieses Abrufversuchs.</param>
 /// <returns>Effekt-Datensatz für das Laden der Eintragsseite.</returns>
 public sealed record LoadSourceItemsEffect(
     long SourceId,
     int Page,
     string? SearchText,
     long? GenreId,
-    bool Append) : AppEffect;
+    bool Append,
+    Guid RequestId) : AppEffect;
 
 /// <summary>
 /// Detaildaten eines Mediums laden — je Medientyp der passende

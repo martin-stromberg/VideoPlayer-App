@@ -149,6 +149,17 @@ public class DevApiContractTests
         Assert.Contains("ItemsSource", source, StringComparison.Ordinal);
     }
 
+    /// <summary>Bei Shell-Navigationsübergängen hat die aktuell angezeigte Seite im Debug-Baum Vorrang vor noch logisch eingehängten Vorgängerseiten.</summary>
+    [Fact]
+    public void DevApiVisualTree_PrioritizesShellCurrentPage()
+    {
+        var source = File.ReadAllText(Path.Combine(Root, "msTools.DeveloperApi.Maui", "DevApiVisualTree.cs"));
+
+        Assert.Contains("children.Remove(currentPage)", source, StringComparison.Ordinal);
+        Assert.Contains("children.Insert(0, currentPage)", source, StringComparison.Ordinal);
+        Assert.Contains("Pop/Push-Übergang", source, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Pinnt den BindableLayout-Pfad der Item-Auswahl: neben der
     /// CollectionView löst <c>TrySelectItem</c> den Tap-Recognizer des

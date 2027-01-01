@@ -19,6 +19,21 @@ public sealed record SourceBrowserState
     /// <summary>Id der geöffneten Quelle; 0 = kein Browser aktiv.</summary>
     public long SourceId { get; init; }
 
+    /// <summary>Kennung der aktuellen Browsing-Sitzung.</summary>
+    public Guid SessionId { get; init; }
+
+    /// <summary>Ausstehender Eintragsabruf; nach Annahme der Antwort leer.</summary>
+    public Guid? PendingItemsRequestId { get; init; }
+
+    /// <summary>Ausstehender Genreabruf; nach Annahme der Antwort leer.</summary>
+    public Guid? PendingGenresRequestId { get; init; }
+
+    /// <summary>Erwartete Seite des ausstehenden Eintragsabrufs.</summary>
+    public int? PendingItemsPage { get; init; }
+
+    /// <summary>Erwarteter Anhängemodus des ausstehenden Eintragsabrufs.</summary>
+    public bool? PendingItemsAppend { get; init; }
+
     /// <summary>Anzeigename der geöffneten Quelle (Seitentitel).</summary>
     public string SourceName { get; init; } = string.Empty;
 
@@ -48,6 +63,9 @@ public sealed record SourceBrowserState
 
     /// <summary>Mindestens ein Ladeversuch wurde abgeschlossen.</summary>
     public bool Attempted { get; init; }
+
+    /// <summary>Der letzte Folgeseiten-Versuch ist fehlgeschlagen und noch nicht erneut gestartet.</summary>
+    public bool AppendFailed { get; init; }
 
     /// <summary>Fehlertext des letzten Ersetz-Laufs; <c>null</c> = kein Fehler.</summary>
     public string? Error { get; init; }
