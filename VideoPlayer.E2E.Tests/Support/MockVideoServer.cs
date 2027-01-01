@@ -316,6 +316,15 @@ public sealed class MockVideoServer : IDisposable
     /// </summary>
     public List<string> SourceItemRequests { get; } = [];
 
+    /// <summary>Optional response barrier after routing and before writing; server disposal cancels the wait.</summary>
+    public Func<string, CancellationToken, Task>? BeforeResponseAsync { get; set; }
+
+    /// <summary>Optionales Signal nach dem Schreiben einer Antwort.</summary>
+    public Func<string, CancellationToken, Task>? AfterResponseAsync { get; set; }
+
+    /// <summary>Optionaler HTTP-Status je Quellenabruf; der Antwortinhalt wird vor einer Barriere eingefroren.</summary>
+    public Func<string, int>? SourceResponseStatus { get; set; }
+
     /// <summary>Alle empfangenen Anfragepfade in Reihenfolge (Diagnose: Detail- vs. Wiedergabeaufrufe).</summary>
     public List<string> RequestedPaths { get; } = [];
 
@@ -428,7 +437,15 @@ public sealed class MockVideoServer : IDisposable
                 }
 
                 var response = Route(request.Value);
+                if (BeforeResponseAsync is { } beforeResponse)
+                {
+                    await beforeResponse(request.Value.Path, cancellation.Token);
+                }
                 await WriteResponseAsync(client.GetStream(), response, cancellation.Token);
+                if (AfterResponseAsync is { } afterResponse)
+                {
+                    await afterResponse(request.Value.Path, cancellation.Token);
+                }
             }
             catch (Exception)
             {
@@ -1717,6 +1734,10 @@ public sealed class MockVideoServer : IDisposable
     /// <returns>Die Mock-Antwort des Genre-Endpunkts.</returns>
     private MockResponse HandleSourceGenres(string path)
     {
+        if (SourceResponseStatus?.Invoke(path) is { } status && status != 200)
+        {
+            return (status, "application/json", JsonBody(new { error = "source genres unavailable" }));
+        }
         var rest = path["/api/SourceGenres/".Length..];
         if (!long.TryParse(rest, out var sourceId) || sourceId <= 0)
         {
@@ -1748,6 +1769,11 @@ public sealed class MockVideoServer : IDisposable
         lock (SourceItemRequests)
         {
             SourceItemRequests.Add(rawPath);
+        }
+
+        if (SourceResponseStatus?.Invoke(rawPath) is { } status && status != 200)
+        {
+            return (status, "application/json", JsonBody(new { error = "source items unavailable" }));
         }
 
         var mediaSourceId = long.TryParse(QueryValue(rawPath, "mediaSourceId"), out var msId) ? msId : 0L;

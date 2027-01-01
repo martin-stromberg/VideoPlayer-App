@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2026-12-29 — Quellen-Browsing: veraltete Antworten verwerfen (Issue #113)
+
+- Eintrags- und Genreabrufe erhalten für jeden Versuch eine eigene Kennung. Der Browser nimmt nur Antworten zur aktiven Sitzung sowie zur erwarteten Seite und Ladeart an; alte Erfolge, Fehler und doppelte Antworten ändern die sichtbare Liste und Ladezustände nicht mehr.
+- MAUI- und tvOS-Effekt-Handler reichen die Kennung bei Erfolg, Fehler und Genre-Fallback weiter. Zusätzlich ersetzt die Quellenübersicht Listenabschnitte unter Windows gebündelt statt einzeln, behält beim Nachladen die Scrollposition und wiederholt einen fehlgeschlagenen Folgeseiten-Abruf erst nach einer erneuten Scrollbewegung. Diese auf die belegten Windows-Blocker begrenzte Listen-/Scroll-Stabilitätskorrektur wurde am 2027-01-01 ausdrücklich in den Schrittscope aufgenommen; breites Sync-/Render-Refactoring, eine neue Pagingfehlerdarstellung und der separate 60/114-Scroll-Stillstand bleiben ausgeschlossen.
+- Die Windows-Nachweise zum Schrittumfang sind grün: 1565/1565 Headless-Debugtests, 1260/1260 Release-Tests ohne `OsInterface`, 263/263 `OsInterface`-Tests sowie alle 85 im Scope liegenden Tests der vollständigen Windows-E2E-Suite; der einzige von 86 Fehlschlag ist der weiterhin ausgeschlossene 60/114-Scroll-Stillstand. Die Abnahme-Screenshots wurden einzeln geprüft. Der native Originalabsturz, die native Apple-/tvOS-Ausführung, eine produktive Serverkopplung und der separate 60/114-Scroll-Stillstand bleiben offen und sind nicht als behoben nachgewiesen.
+
 ## 2026-11-22 — Flaky-Test-Härtung: OsInterface-Lane, Einmal-Re-Run und Quarantäne-Auswertung
 
 - **Lane-Trennung (`pr-checks.yml`):** Umgebungssensitive Tests tragen

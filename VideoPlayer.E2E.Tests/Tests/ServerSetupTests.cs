@@ -30,8 +30,11 @@ public sealed class ServerSetupTests : E2ETestBase
 
         Assert.Empty(model.KnownServers);
         Assert.Null(model.ActiveServerAddress);
-        Assert.True(app.Ui.Exists("AddressEntry"));
-        Assert.True(app.Ui.Exists("ConnectButton"));
+        // CurrentPage wird im Modell vor dem Abschluss der Shell-Navigation
+        // gesetzt; die UIA-Sichtbarkeit ist daher bewusst eine eigene,
+        // wartende Assertion statt einer einmaligen Momentaufnahme.
+        Assert.True(app.Ui.WaitForVisible("AddressEntry"));
+        Assert.True(app.Ui.WaitForVisible("ConnectButton"));
 
         // Kartenstruktur der modernisierten Seite: die „Neuen Server
         // verbinden"-Karte ist im Elementbaum sichtbar (Border-Karten

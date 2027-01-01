@@ -831,6 +831,9 @@ public sealed class ShellAppEffectHandler : IAppEffectHandler
 
     private async Task LoadSourceGenresAsync(LoadSourceGenresEffect genres, CancellationToken cancellationToken)
     {
+#if DEBUG || DEV_API
+        VideoPlayer.Mvu.DevApi.SourceResponseDiagnostics.Shared.ObserveStarted(genres.RequestId);
+#endif
         IReadOnlyList<SourceGenreItem> items;
         try
         {
@@ -845,11 +848,14 @@ public sealed class ShellAppEffectHandler : IAppEffectHandler
             items = [new SourceGenreItem { Id = 0, Name = SourceBrowserService.AllGenresName, IsSelected = true }];
         }
 
-        await DispatchMessageAsync(new SourceGenresLoadedMessage(genres.SourceId, items));
+        await DispatchMessageAsync(new SourceGenresLoadedMessage(genres.SourceId, items, genres.RequestId));
     }
 
     private async Task LoadSourceItemsAsync(LoadSourceItemsEffect items, CancellationToken cancellationToken)
     {
+#if DEBUG || DEV_API
+        VideoPlayer.Mvu.DevApi.SourceResponseDiagnostics.Shared.ObserveStarted(items.RequestId);
+#endif
         SourceItemsPage page;
         string? error = null;
         try
@@ -865,7 +871,7 @@ public sealed class ShellAppEffectHandler : IAppEffectHandler
         }
 
         await DispatchMessageAsync(new SourceItemsLoadedMessage(
-            items.SourceId, page.Page, page.Items, page.HasMore, items.Append, error));
+            items.SourceId, page.Page, page.Items, page.HasMore, items.Append, error, items.RequestId));
     }
 
     private async Task LoadMediaDetailsAsync(LoadMediaDetailsEffect loadDetails, CancellationToken cancellationToken)
@@ -1751,6 +1757,20 @@ public sealed class ShellAppEffectHandler : IAppEffectHandler
         try
         {
             var host = services.GetRequiredService<MvuHost>();
+#if DEBUG || DEV_API
+            Guid? responseRequestId = message switch
+            {
+                SourceItemsLoadedMessage items => items.RequestId,
+                SourceGenresLoadedMessage genres => genres.RequestId,
+                _ => null
+            };
+            if (responseRequestId is { } requestId)
+            {
+                await VideoPlayer.Mvu.DevApi.SourceResponseDiagnostics.Shared.ObserveAsync(requestId,
+                    () => MainThread.InvokeOnMainThreadAsync(() => host.DispatchAsync(message)));
+                return;
+            }
+#endif
             await MainThread.InvokeOnMainThreadAsync(() => host.DispatchAsync(message));
         }
         catch (Exception ex)

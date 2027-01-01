@@ -1,10 +1,8 @@
-using System.Collections.ObjectModel;
-
 namespace VideoPlayer.Mvu;
 
 /// <summary>
 /// Gleicht die gebundene Eintragsliste der Quellen-Übersicht
-/// (<see cref="ObservableCollection{T}"/> von <see cref="SourceMediaItem"/>)
+/// (<see cref="SourceMediaItemCollection"/>)
 /// mit der unveränderlichen Modell-Liste <c>SourceBrowser.Items</c> ab.
 /// Die gebundene Liste bleibt als ItemsSource über alle Modell-Ticks
 /// bestehen; nur Strukturänderungen erzeugen
@@ -28,7 +26,7 @@ public static class SourceItemListSync
     /// <param name="viewItems">Die gebundene Liste (ItemsSource der Seite).</param>
     /// <param name="items">Die Modell-Liste (kumuliert über alle geladenen Seiten).</param>
     public static void Sync(
-        ObservableCollection<SourceMediaItem> viewItems,
+        SourceMediaItemCollection viewItems,
         IReadOnlyList<SourceMediaItem> items)
     {
         ArgumentNullException.ThrowIfNull(viewItems);
@@ -41,14 +39,17 @@ public static class SourceItemListSync
             prefix++;
         }
 
-        // Gebundenen Endabschnitt hinter dem gemeinsamen Präfix entfernen …
-        for (var i = viewItems.Count - 1; i >= prefix; i--)
+        if (prefix < viewItems.Count)
         {
-            viewItems.RemoveAt(i);
+            // Ersetzungen gebündelt als ein Reset melden: einzelne
+            // RemoveAt-Folgen können die Windows-CollectionView reentrant
+            // in ihrer CollectionChanged-Verarbeitung machen.
+            viewItems.ReplaceTail(prefix, items);
+            return;
         }
 
-        // … und das Modell-Ende dahinter anhängen (bei reinem Anhängen
-        // ausschließlich Add-Ereignisse → Scrollposition bleibt).
+        // Reines Anhängen bleibt granular (ausschließlich Add-Ereignisse
+        // am Ende → die CollectionView behält ihre Scrollposition).
         for (var i = prefix; i < items.Count; i++)
         {
             viewItems.Add(items[i]);

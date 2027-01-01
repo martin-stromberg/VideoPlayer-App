@@ -8,6 +8,45 @@ namespace VideoPlayer.E2E.Tests.Support;
 /// </summary>
 public sealed class DevApiModel
 {
+    /// <summary>Kennung des ausstehenden Eintragsabrufs der Debug-App.</summary>
+    [JsonPropertyName("sourceBrowserPendingItemsRequestId")] public Guid? SourceBrowserPendingItemsRequestId { get; set; }
+
+    /// <summary>Kennung des ausstehenden Genreabrufs der Debug-App.</summary>
+    [JsonPropertyName("sourceBrowserPendingGenresRequestId")] public Guid? SourceBrowserPendingGenresRequestId { get; set; }
+
+    /// <summary>Kennung der aktuellen Browsing-Sitzung der Debug-App.</summary>
+    [JsonPropertyName("sourceBrowserSessionId")] public Guid SourceBrowserSessionId { get; set; }
+
+    /// <summary>Erwartete Seite des ausstehenden Eintragsabrufs.</summary>
+    [JsonPropertyName("sourceBrowserPendingItemsPage")] public int? SourceBrowserPendingItemsPage { get; set; }
+
+    /// <summary>Erwarteter Anhängemodus des ausstehenden Eintragsabrufs.</summary>
+    [JsonPropertyName("sourceBrowserPendingItemsAppend")] public bool? SourceBrowserPendingItemsAppend { get; set; }
+
+    /// <summary>Nächste zu ladende Seite des Quellen-Browsers.</summary>
+    [JsonPropertyName("sourceBrowserNextPage")] public int SourceBrowserNextPage { get; set; }
+
+    /// <summary>Der Browser erwartet weitere Seiten.</summary>
+    [JsonPropertyName("sourceBrowserHasMore")] public bool SourceBrowserHasMore { get; set; }
+
+    /// <summary>Erste Seite / gefilterte Liste lädt.</summary>
+    [JsonPropertyName("sourceBrowserIsLoading")] public bool SourceBrowserIsLoading { get; set; }
+
+    /// <summary>Eine Folgeseite lädt.</summary>
+    [JsonPropertyName("sourceBrowserIsLoadingMore")] public bool SourceBrowserIsLoadingMore { get; set; }
+
+    /// <summary>Mindestens ein Browser-Ladeversuch wurde abgeschlossen.</summary>
+    [JsonPropertyName("sourceBrowserAttempted")] public bool SourceBrowserAttempted { get; set; }
+
+    /// <summary>Fehlertext des letzten Ersetz-Laufs.</summary>
+    [JsonPropertyName("sourceBrowserError")] public string? SourceBrowserError { get; set; }
+
+    /// <summary>Begrenzte Kennungsliste tatsächlich gestarteter Quellenabrufe.</summary>
+    [JsonPropertyName("sourceResponseStartedRequestIds")] public List<Guid> SourceResponseStartedRequestIds { get; set; } = [];
+
+    /// <summary>Begrenzte Kennungsliste vollständig verarbeiteter Quellenantworten.</summary>
+    [JsonPropertyName("sourceResponseCompletedRequestIds")] public List<Guid> SourceResponseCompletedRequestIds { get; set; } = [];
+
     /// <summary>Name der aktuell sichtbaren Seite (z. B. <c>ServerSetup</c>, <c>Home</c>).</summary>
     [JsonPropertyName("currentPage")] public string? CurrentPage { get; set; }
 

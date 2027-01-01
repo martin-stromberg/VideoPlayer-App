@@ -839,7 +839,7 @@ namespace VideoPlayer.TvOS.Services
                 items = [new SourceGenreItem { Id = 0, Name = SourceBrowserService.AllGenresName, IsSelected = true }];
             }
 
-            await DispatchMessageAsync(new SourceGenresLoadedMessage(genres.SourceId, items));
+            await DispatchMessageAsync(new SourceGenresLoadedMessage(genres.SourceId, items, genres.RequestId));
         }
 
         private async Task LoadSourceItemsAsync(LoadSourceItemsEffect items, CancellationToken cancellationToken)
@@ -859,7 +859,7 @@ namespace VideoPlayer.TvOS.Services
             }
 
             await DispatchMessageAsync(new SourceItemsLoadedMessage(
-                items.SourceId, page.Page, page.Items, page.HasMore, items.Append, error));
+                items.SourceId, page.Page, page.Items, page.HasMore, items.Append, error, items.RequestId));
         }
 
         private async Task LoadMediaDetailsAsync(LoadMediaDetailsEffect loadDetails, CancellationToken cancellationToken)
