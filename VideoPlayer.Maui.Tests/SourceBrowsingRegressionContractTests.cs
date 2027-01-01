@@ -47,8 +47,7 @@ public sealed class SourceBrowsingRegressionContractTests
     public void CompletionFence_ObservesActualHostCompletionOnlyInsideDebugBlock()
     {
         var source = File.ReadAllText(Path.Combine(Root, "VideoPlayer.Maui", "Services", "ShellAppEffectHandler.cs"));
-        var method = source[source.IndexOf("private async Task DispatchMessageAsync", StringComparison.Ordinal)
-            ..source.IndexOf("private async Task AttemptAutoLoginAsync", StringComparison.Ordinal)];
+        var method = source[source.IndexOf("private async Task DispatchMessageAsync", StringComparison.Ordinal)..source.IndexOf("private async Task AttemptAutoLoginAsync", StringComparison.Ordinal)];
         var start = method.IndexOf("#if DEBUG || DEV_API", StringComparison.Ordinal);
         Assert.True(start >= 0);
         var block = method[start..method.IndexOf("#endif", start, StringComparison.Ordinal)];

@@ -1785,14 +1785,17 @@ public static class AppUpdate
 
         var requestId = Guid.NewGuid();
         return new AppTransition(
-            model with { SourceBrowser = browser with
+            model with
+            {
+                SourceBrowser = browser with
                 {
                     IsLoadingMore = true,
                     AppendFailed = false,
                     PendingItemsRequestId = requestId,
                     PendingItemsPage = browser.NextPage,
                     PendingItemsAppend = true
-                } },
+                }
+            },
             [new LoadSourceItemsEffect(
                 browser.SourceId,
                 browser.NextPage,

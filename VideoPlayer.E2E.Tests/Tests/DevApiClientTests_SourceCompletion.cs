@@ -55,7 +55,8 @@ public sealed class DevApiClientTests_SourceCompletion
         var oldId = Guid.NewGuid();
         using var handler = new ModelHandler(_ => Task.FromResult(new DevApiModel
         {
-            SourceResponseCompletedRequestIds = [oldId], SourceBrowserItemTitles = ["Alt Sitzung 01"]
+            SourceResponseCompletedRequestIds = [oldId],
+            SourceBrowserItemTitles = ["Alt Sitzung 01"]
         }));
         using var client = new DevApiClient(1, new HttpClient(handler));
 
