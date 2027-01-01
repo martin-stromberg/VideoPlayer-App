@@ -27,6 +27,7 @@ public class DownloadServiceTests : IDisposable
     private readonly AuthSessionService authSession;
     private readonly CacheDatabase cache;
     private readonly FakeNetworkMonitor networkMonitor = new();
+    private readonly List<DownloadService> services = [];
 
     /// <summary>Initialisiert eine neue Instanz der Testklasse <c>DownloadServiceTests</c>.</summary>
     public DownloadServiceTests()
@@ -52,6 +53,16 @@ public class DownloadServiceTests : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        foreach (var service in services)
+        {
+            service.DeleteAllAsync().GetAwaiter().GetResult();
+        }
+
+        foreach (var service in services)
+        {
+            service.WaitForIdleAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+        }
+
         SQLite.SQLiteAsyncConnection.ResetPool();
         // Hintergrund-Transfers können Datei-/DB-Handles kurz halten.
         for (var attempt = 0; attempt < 30; attempt++)
@@ -72,12 +83,21 @@ public class DownloadServiceTests : IDisposable
         }
     }
 
-    private DownloadService CreateService(long? quotaBytesOverride = null, Func<DateTime>? utcNow = null) => new(
-        authSession, secrets, cache, layout, networkMonitor,
-        () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
-        File.Exists,
-        quotaBytesOverride,
-        utcNow: utcNow);
+    private DownloadService CreateService(
+        long? quotaBytesOverride = null,
+        Func<DateTime>? utcNow = null,
+        ILogger<DownloadService>? logger = null)
+    {
+        var service = new DownloadService(
+            authSession, secrets, cache, layout, networkMonitor,
+            () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
+            File.Exists,
+            quotaBytesOverride,
+            logger,
+            utcNow: utcNow);
+        services.Add(service);
+        return service;
+    }
 
     private static AppSettings Settings(bool wifiOnly = false, bool autoDelete = false) => new()
     {
@@ -160,11 +180,7 @@ public class DownloadServiceTests : IDisposable
         var logging = new RecordingLoggerProvider();
         await LoginAsync();
         EnqueueStream(64);
-        var service = new DownloadService(
-            authSession, secrets, cache, layout, networkMonitor,
-            () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
-            File.Exists, null,
-            logging.CreateLogger<DownloadService>());
+        var service = CreateService(logger: logging.CreateLogger<DownloadService>());
 
         var result = await service.EnqueueAsync(new DownloadEnqueueRequest("movie", 42, "Ein Film"), Settings());
         Assert.Equal(DownloadService.NoticeEnqueued, result.Notice);
@@ -199,11 +215,7 @@ public class DownloadServiceTests : IDisposable
         // WLAN-Bedingung hält den Auftrag wartend — die zweite
         // Einplanung trifft die Dedup.
         networkMonitor.IsWifi = false;
-        var service = new DownloadService(
-            authSession, secrets, cache, layout, networkMonitor,
-            () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
-            File.Exists, null,
-            logging.CreateLogger<DownloadService>());
+        var service = CreateService(logger: logging.CreateLogger<DownloadService>());
         var settings = Settings(wifiOnly: true);
         await service.EnqueueAsync(new DownloadEnqueueRequest("movie", 42, "Ein Film"), settings);
 
@@ -228,11 +240,7 @@ public class DownloadServiceTests : IDisposable
         await LoginAsync();
         var occupying = Path.Combine(layout.VideosDirectory, "belegt.bin");
         await File.WriteAllBytesAsync(occupying, new byte[200]);
-        var service = new DownloadService(
-            authSession, secrets, cache, layout, networkMonitor,
-            () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
-            File.Exists, 100,
-            logging.CreateLogger<DownloadService>());
+        var service = CreateService(quotaBytesOverride: 100, logger: logging.CreateLogger<DownloadService>());
 
         var result = await service.EnqueueAsync(new DownloadEnqueueRequest("movie", 42, "Ein Film"), Settings());
 

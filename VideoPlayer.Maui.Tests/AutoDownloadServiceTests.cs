@@ -66,6 +66,8 @@ public class AutoDownloadServiceTests : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        downloadService.DeleteAllAsync().GetAwaiter().GetResult();
+        downloadService.WaitForIdleAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
         SQLite.SQLiteAsyncConnection.ResetPool();
         // Hintergrund-Transfers können Datei-/DB-Handles kurz halten.
         for (var attempt = 0; attempt < 30; attempt++)

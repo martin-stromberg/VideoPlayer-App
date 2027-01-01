@@ -22,6 +22,7 @@ public class DownloadServiceTests_Expiry : IDisposable
     private readonly AuthSessionService authSession;
     private readonly CacheDatabase cache;
     private readonly FakeNetworkMonitor networkMonitor = new();
+    private readonly List<DownloadService> services = [];
 
     /// <summary>Initialisiert eine neue Instanz der Testklasse <c>DownloadServiceTests_Expiry</c>.</summary>
     public DownloadServiceTests_Expiry()
@@ -47,6 +48,16 @@ public class DownloadServiceTests_Expiry : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        foreach (var service in services)
+        {
+            service.DeleteAllAsync().GetAwaiter().GetResult();
+        }
+
+        foreach (var service in services)
+        {
+            service.WaitForIdleAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+        }
+
         SQLite.SQLiteAsyncConnection.ResetPool();
         // Hintergrund-Transfers können Datei-/DB-Handles kurz halten.
         for (var attempt = 0; attempt < 30; attempt++)
@@ -67,15 +78,20 @@ public class DownloadServiceTests_Expiry : IDisposable
         }
     }
 
-    private DownloadService CreateService(Func<DateTime>? utcNow = null) => new(
-        authSession,
-        new AppSecretsService(
-            new InMemorySettingsStore(), new InMemorySecretStore(), AppProfile.Create(null)),
-        cache, layout, networkMonitor,
-        () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
-        File.Exists,
-        null,
-        utcNow: utcNow);
+    private DownloadService CreateService(Func<DateTime>? utcNow = null)
+    {
+        var service = new DownloadService(
+            authSession,
+            new AppSecretsService(
+                new InMemorySettingsStore(), new InMemorySecretStore(), AppProfile.Create(null)),
+            cache, layout, networkMonitor,
+            () => new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan },
+            File.Exists,
+            null,
+            utcNow: utcNow);
+        services.Add(service);
+        return service;
+    }
 
     // Manifest-Lese-/-Anlege-Hilfen liegen gemeinsam in
     // ManifestTestHelpers — die Wrapper reichen cache/layout durch.
